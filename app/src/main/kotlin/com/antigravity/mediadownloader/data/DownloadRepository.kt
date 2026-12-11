@@ -1,7 +1,11 @@
 package com.antigravity.mediadownloader.data
 
+import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.mapper.VideoInfo
@@ -45,6 +49,7 @@ class DownloadRepository {
     }
 
     suspend fun downloadMedia(
+        context: Context,
         url: String,
         format: DownloadFormat,
         clipStart: String?,
@@ -53,14 +58,10 @@ class DownloadRepository {
         cookiesFilePath: String? = null,
         onProgress: (progress: Float, eta: Long, line: String) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
+        val stagingDir = File(context.cacheDir, "dl_staging/$processId").apply { mkdirs() }
         try {
-            val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            if (!downloadDir.exists()) {
-                downloadDir.mkdirs()
-            }
-
             val request = YoutubeDLRequest(url)
-            request.addOption("-o", "${downloadDir.absolutePath}/%(title).80s [%(id)s].%(ext)s")
+            request.addOption("-o", "${stagingDir.absolutePath}/%(title).80s [%(id)s].%(ext)s")
             request.addOption("--windows-filenames")
             request.addOption("--trim-filenames", "80")
             request.addOption("--no-mtime")
@@ -116,9 +117,81 @@ class DownloadRepository {
                 onProgress(progress, eta, line)
             }
 
-            Result.success("Download completed successfully! Saved to Downloads folder.")
+            if (response.exitCode != 0) {
+                val errMsg = response.err.ifBlank { "yt-dlp failed (exit code ${response.exitCode})" }
+                return@withContext Result.failure(IllegalStateException(errMsg))
+            }
+
+            val outputFiles = stagingDir.listFiles()?.filter {
+                it.isFile &&
+                    it.length() > 0 &&
+                    !it.name.endsWith(".part") &&
+                    !it.name.endsWith(".ytdl") &&
+                    !it.name.endsWith(".tmp")
+            } ?: emptyList()
+
+            if (outputFiles.isEmpty()) {
+                return@withContext Result.failure(
+                    IllegalStateException("No output file was created. Check the Activity Log for errors.")
+                )
+            }
+
+            val savedNames = mutableListOf<String>()
+            for (file in outputFiles) {
+                saveFileToPublicDownloads(context, file)
+                savedNames.add(file.name)
+            }
+
+            Result.success("Saved to Downloads: ${savedNames.joinToString(", ")}")
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            stagingDir.deleteRecursively()
+        }
+    }
+
+    private fun saveFileToPublicDownloads(context: Context, sourceFile: File) {
+        val ext = sourceFile.extension.lowercase()
+        val mimeType = when (ext) {
+            "mp4" -> "video/mp4"
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "srt" -> "application/x-subrip"
+            "vtt" -> "text/vtt"
+            "txt" -> "text/plain"
+            else -> "application/octet-stream"
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, sourceFile.name)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Failed to create MediaStore entry for ${sourceFile.name}")
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    sourceFile.inputStream().use { input ->
+                        input.copyTo(out)
+                    }
+                } ?: throw IllegalStateException("Failed to open output stream for ${sourceFile.name}")
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!downloadDir.exists()) downloadDir.mkdirs()
+            val destFile = File(downloadDir, sourceFile.name)
+            sourceFile.copyTo(destFile, overwrite = true)
+            MediaScannerConnection.scanFile(context, arrayOf(destFile.absolutePath), arrayOf(mimeType), null)
         }
     }
 

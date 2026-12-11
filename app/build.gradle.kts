@@ -11,8 +11,8 @@ android {
     applicationId = "com.antigravity.mediadownloader"
     minSdk = 24
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 4
+    versionName = "1.2.1"
     ndk {
       abiFilters += listOf("x86", "x86_64", "armeabi-v7a", "arm64-v8a")
     }

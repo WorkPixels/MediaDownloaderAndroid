@@ -54,21 +54,27 @@ object CookieManagerHelper {
             }
         }
 
-    suspend fun exportWebViewCookiesToFile(context: Context): Result<Int> =
-        withContext(Dispatchers.IO) {
-            try {
+    suspend fun exportWebViewCookiesToFile(
+        context: Context,
+        extraUrls: List<String> = emptyList()
+    ): Result<Int> {
+        return try {
+            val cookieMap = withContext(Dispatchers.Main) {
                 val cm = CookieManager.getInstance()
                 cm.flush()
 
-                val urls = listOf(
+                val baseUrls = listOf(
                     "https://www.reddit.com",
+                    "https://reddit.com",
+                    "https://m.reddit.com",
+                    "https://sh.reddit.com",
                     "https://old.reddit.com",
-                    "https://oauth.reddit.com",
-                    "https://reddit.com"
+                    "https://oauth.reddit.com"
                 )
+                val allUrls = (baseUrls + extraUrls.filter { it.startsWith("http") }).distinct()
 
-                val cookieMap = linkedMapOf<String, String>()
-                for (url in urls) {
+                val map = linkedMapOf<String, String>()
+                for (url in allUrls) {
                     val raw = cm.getCookie(url) ?: continue
                     for (pair in raw.split(";")) {
                         val idx = pair.indexOf('=')
@@ -76,18 +82,21 @@ object CookieManagerHelper {
                             val name = pair.substring(0, idx).trim()
                             val value = pair.substring(idx + 1).trim()
                             if (name.isNotEmpty()) {
-                                cookieMap[name] = value
+                                map[name] = value
                             }
                         }
                     }
                 }
+                map
+            }
 
-                if (cookieMap.isEmpty()) {
-                    return@withContext Result.failure(
-                        IllegalStateException("No Reddit cookies found yet. Please sign in to Reddit first.")
-                    )
-                }
+            if (cookieMap.isEmpty()) {
+                return Result.failure(
+                    IllegalStateException("No Reddit cookies found yet. Please finish signing in first.")
+                )
+            }
 
+            withContext(Dispatchers.IO) {
                 // Expiry 1 year from now (epoch seconds)
                 val expiry = (System.currentTimeMillis() / 1000L) + 31_536_000L
                 val sb = StringBuilder()
@@ -98,9 +107,10 @@ object CookieManagerHelper {
                 }
 
                 getCookieFile(context).writeText(sb.toString())
-                Result.success(cookieMap.size)
-            } catch (e: Exception) {
-                Result.failure(e)
             }
+            Result.success(cookieMap.size)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
+    }
 }

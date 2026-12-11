@@ -163,6 +163,7 @@ class MainScreenViewModel @JvmOverloads constructor(
 
             val cookiesPath = CookieManagerHelper.getCookieFilePath(getApplication())
             val result = repository.downloadMedia(
+                context = getApplication(),
                 url = state.url,
                 format = state.selectedFormat,
                 clipStart = if (state.isClippingEnabled) state.clipStart else null,
@@ -242,15 +243,22 @@ class MainScreenViewModel @JvmOverloads constructor(
         _uiState.update { it.copy(logMessages = emptyList()) }
     }
 
-    fun saveWebViewCookies() {
+    fun saveWebViewCookies(
+        currentUrl: String? = null,
+        onResult: (Boolean, String) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             val app = getApplication<Application>()
-            val res = CookieManagerHelper.exportWebViewCookiesToFile(app)
+            val res = CookieManagerHelper.exportWebViewCookiesToFile(app, listOfNotNull(currentUrl))
             res.onSuccess { count ->
                 _uiState.update { it.copy(hasCookies = true) }
-                addLog("Saved $count Reddit cookies for authenticated downloads.")
+                val msg = "Saved $count Reddit cookies."
+                addLog("$msg Ready for authenticated downloads.")
+                onResult(true, msg)
             }.onFailure { err ->
-                addLog("Cookie save failed: ${err.localizedMessage}")
+                val msg = err.localizedMessage ?: "Could not save cookies."
+                addLog("Cookie save failed: $msg")
+                onResult(false, msg)
             }
         }
     }

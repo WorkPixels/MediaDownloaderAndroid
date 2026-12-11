@@ -107,12 +107,15 @@ fun MainScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.importCookies(uri)
+            Toast.makeText(context, "Importing cookies.txt...", Toast.LENGTH_SHORT).show()
         }
     }
 
     if (showRedditLogin) {
         RedditLoginDialog(
-            onSaveCookies = { viewModel.saveWebViewCookies() },
+            onSaveCookies = { currentUrl, onResult ->
+                viewModel.saveWebViewCookies(currentUrl, onResult)
+            },
             onDismiss = { showRedditLogin = false }
         )
     }
@@ -244,6 +247,14 @@ fun MainScreen(
                 progress = uiState.progress,
                 onStart = { viewModel.startDownload() },
                 onCancel = { viewModel.cancelDownload() }
+            )
+
+            // App & Engine Updates Card
+            AppUpdatesCard(
+                currentVersion = uiState.currentAppVersion,
+                isEngineUpdating = uiState.isEngineUpdating,
+                onOpenRemoteUpdate = { showRemoteUpdateDialog = true },
+                onUpdateEngine = { viewModel.updateEngine() }
             )
 
             // Activity / FFmpeg Log Console
@@ -951,4 +962,89 @@ fun RemoteUpdateDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppUpdatesCard(
+    currentVersion: String,
+    isEngineUpdating: Boolean,
+    onOpenRemoteUpdate: () -> Unit,
+    onUpdateEngine: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF151B27))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "App & Engine Updates:",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = Color(0xFFE0E0E0),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFF1E2838)
+                ) {
+                    Text(
+                        text = "v$currentVersion",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = Color(0xFF81C784),
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onOpenRemoteUpdate,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF81C784))
+                ) {
+                    Icon(
+                        Icons.Default.CloudDownload,
+                        contentDescription = null,
+                        tint = Color(0xFF0B0E14),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Remote App Update",
+                        color = Color(0xFF0B0E14),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onUpdateEngine,
+                    enabled = !isEngineUpdating,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF67B7F7))
+                ) {
+                    Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isEngineUpdating) "Updating yt-dlp..." else "Update yt-dlp",
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+    }
 }
