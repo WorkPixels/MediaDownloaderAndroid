@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Center Emblem Container: Rounded Card/Shield -->
+    <path
+        android:pathData="M32,32 h44 a10,10 0 0,1 10,10 v24 a10,10 0 0,1 -10,10 h-44 a10,10 0 0,1 -10,-10 v-24 a10,10 0 0,1 10,-10 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="32"
+                android:startY="32"
+                android:endX="76"
+                android:endY="76"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#E11D48" />
+                <item android:offset="0.5" android:color="#7C3AED" />
+                <item android:offset="1.0" android:color="#2563EB" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Play Symbol Left Wing (White) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46,42 L46,66 L66,54 Z" />
+
+    <!-- Download Arrow Accent (Cyan) overlapping bottom right -->
+    <!-- Stem of arrow -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M65,58 L69,58 L69,67 L65,67 Z" />
+    <!-- Head of arrow -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M61,66 L67,73 L73,66 Z" />
+    <!-- Horizontal tray bar -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M60,75 L74,75 L74,77 L60,77 Z" />
+
+</vector>
